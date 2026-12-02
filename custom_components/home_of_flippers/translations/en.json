@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "description": "Home of Flippers listens to BLE advertisements (including those relayed by Bluetooth proxies) to detect nearby Flipper Zero devices and BLE spam attacks."
+        "description": "Home of Flippers listens to BLE advertisements (including those relayed by Bluetooth proxies) to detect nearby Flipper Zero devices, other hacking devices and BLE spam attacks."
       }
     },
     "abort": {
@@ -15,10 +15,10 @@
         "title": "Home of Flippers options",
         "data": {
           "rssi_floor": "Minimum RSSI (dBm) to consider",
-          "stale_timeout": "Seconds before a Flipper is considered away",
+          "stale_timeout": "Seconds before a Flipper or other device is considered away",
           "attack_window": "Seconds an attack stays flagged as active",
           "enable_attack_detection": "Enable BLE attack detection",
-          "rate_limit_count": "New Flippers per window before spoof-flood is assumed",
+          "rate_limit_count": "New Flippers or other devices of one type per window before spoof-flood is assumed",
           "rate_limit_window": "Rate-limit window (seconds)"
         }
       }
@@ -31,6 +31,9 @@
       },
       "attack_detected": {
         "name": "BLE Attack Detected"
+      },
+      "hacking_device_detected": {
+        "name": "Hacking Device Detected"
       }
     },
     "sensor": {
@@ -42,6 +45,9 @@
       },
       "last_attack_type": {
         "name": "Last Attack Type"
+      },
+      "hacking_devices_nearby": {
+        "name": "Hacking Devices Nearby"
       }
     },
     "event": {

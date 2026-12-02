@@ -72,7 +72,7 @@ def test_rate_limit_flags_spoof_flood():
     det.process(_flipper("00:00:00:00:00:03"), now=1002.0)
     det.process(_flipper("00:00:00:00:00:04"), now=1003.0)
     assert det.flipper_count <= 2
-    assert det.rate_limited is True
+    assert det.rate_limited(now=1003.0) is True
 
 
 def test_expire_removes_stale_flipper():
@@ -207,3 +207,116 @@ def test_keyboard_flood_respects_disabled_attack_detection():
     for n in range(10):
         det.process(_keyboard(n), now=2000.0)
     assert hits == []
+
+
+PWNBEACON = "b34c0000-0000-0000-1337-000000000001"
+
+
+def test_hacking_device_tracked_and_expired():
+    new, changes = [], []
+    det = HomeOfFlippersDetector(
+        OPTIONS,
+        on_new_hacking_device=lambda device, src: new.append((device, src)),
+        on_change=lambda: changes.append(True),
+    )
+    beacon = FakeInfo(address="a1:b2:c3:d4:e5:f6", service_uuids=[PWNBEACON])
+    det.process(beacon, now=1000.0)
+    det.process(beacon, now=1001.0)
+    assert det.hacking_device_count == 1
+    assert det.has_live_hacking_device is True
+    assert [(d.device_type, src) for d, src in new] == [("PwnBeacon", "proxy-1")]
+    assert len(changes) == 1
+    assert det.live_hacking_devices["a1:b2:c3:d4:e5:f6"]["last_seen"] == 1001.0
+    assert det.flipper_count == 0
+
+    det.expire(now=1001.0 + 301)
+    assert det.hacking_device_count == 0
+
+
+def test_flipper_is_not_a_hacking_device():
+    det = HomeOfFlippersDetector(OPTIONS)
+    det.process(_flipper("11:22:33:44:55:66"), now=1000.0)
+    assert det.flipper_count == 1
+    assert det.hacking_device_count == 0
+
+
+def test_spoofed_hacking_device_flood_is_rate_limited():
+    # Same anti-spoof gate as for Flippers, for every fingerprint: a flood of
+    # new addresses must not create a tracker and an event per address.
+    from custom_components.home_of_flippers.const import HACKING_DEVICES
+
+    for device_type, fingerprint in HACKING_DEVICES:
+        if "address" in fingerprint:
+            continue  # a fixed address cannot be flooded with new ones
+        new = []
+        det = HomeOfFlippersDetector(
+            OPTIONS, on_new_hacking_device=lambda d, src: new.append(d)
+        )
+        for n in range(10):
+            det.process(
+                FakeInfo(
+                    address=f"12:34:56:78:9a:{n:02x}",
+                    name=fingerprint.get("name"),
+                    service_uuids=[fingerprint["service_uuid"]]
+                    if "service_uuid" in fingerprint
+                    else [],
+                ),
+                now=1000.0 + n * 0.1,
+            )
+        assert len(new) == 2, device_type
+        assert det.rate_limited(now=1000.9) is True, device_type
+
+
+def test_fixed_addresses_skip_the_spoof_flood_gate():
+    # Bruce switching through its keyboard modes uses several of its fixed
+    # addresses in a row; none of them may be held back as a flood.
+    from custom_components.home_of_flippers.const import HACKING_DEVICES
+
+    fixed = [fp["address"] for _, fp in HACKING_DEVICES if "address" in fp]
+    assert len(fixed) > OPTIONS[CONF_RATE_LIMIT_COUNT]
+    new = []
+    det = HomeOfFlippersDetector(
+        OPTIONS, on_new_hacking_device=lambda d, src: new.append(d)
+    )
+    for n, address in enumerate(fixed):
+        det.process(FakeInfo(address=address), now=1000.0 + n * 0.1)
+    assert [d.address for d in new] == fixed
+    assert det.rate_limited(now=1000.5) is False
+
+
+def test_flipper_and_hacking_device_gates_are_separate():
+    det = HomeOfFlippersDetector(OPTIONS)
+    det.process(_flipper("11:22:33:44:55:01"), now=1000.0)
+    det.process(_flipper("11:22:33:44:55:02"), now=1000.1)
+    det.process(
+        FakeInfo(address="a1:b2:c3:d4:e5:f6", service_uuids=[PWNBEACON]), now=1000.2
+    )
+    assert det.flipper_count == 2
+    assert det.hacking_device_count == 1
+
+
+def test_gate_reopens_after_flood_while_a_rejected_device_keeps_advertising():
+    # Re-advertisements of a rejected address must not keep the gate closed.
+    new = []
+    det = HomeOfFlippersDetector(OPTIONS, on_new_flipper=lambda fi, src: new.append(fi))
+    for n in range(3):
+        det.process(_flipper(f"00:00:00:00:00:0{n}"), now=1000.0 + n)
+    real = _flipper("00:00:00:00:00:10")
+    t = 1002.5
+    while t < 1012.0:
+        det.process(real, now=t)
+        t += 0.2
+    assert "00:00:00:00:00:10" in det.live_flippers
+    assert det.rate_limited(now=1012.0) is False
+
+
+def test_flood_of_one_device_type_does_not_block_another():
+    det = HomeOfFlippersDetector(OPTIONS)
+    for n in range(10):
+        det.process(
+            FakeInfo(address=f"12:34:56:78:9a:{n:02x}", service_uuids=[PWNBEACON]),
+            now=1000.0 + n * 0.1,
+        )
+    chameleon = FakeInfo(address="c0:ff:ee:00:00:01", name="ChameleonUltra")
+    det.process(chameleon, now=1001.0)
+    assert "c0:ff:ee:00:00:01" in det.live_hacking_devices

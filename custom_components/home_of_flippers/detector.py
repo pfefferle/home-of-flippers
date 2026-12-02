@@ -18,6 +18,7 @@ from .const import (
     DEFAULT_RATE_LIMIT_WINDOW,
     DEFAULT_RSSI_FLOOR,
     DEFAULT_STALE_TIMEOUT,
+    HACKING_DEVICES,
     HID_SERVICE_UUID,
     KEYBOARD_FLOOD,
     KEYBOARD_FLOOD_ADDRESSES,
@@ -26,10 +27,19 @@ from .const import (
 from .detection import (
     AttackHit,
     FlipperInfo,
+    HackingDevice,
     advertises_hid,
     identify_flipper,
+    identify_hacking_device,
     match_attacks,
 )
+
+# A spoof-flood needs new addresses; a fixed address list cannot produce them.
+_FIXED_ADDRESSES = {
+    fingerprint["address"]
+    for _, fingerprint in HACKING_DEVICES
+    if "address" in fingerprint
+}
 
 
 class HomeOfFlippersDetector:
@@ -42,18 +52,24 @@ class HomeOfFlippersDetector:
         on_change: Callable[[], None] | None = None,
         on_new_flipper: Callable[[FlipperInfo, str | None], None] | None = None,
         on_attack: Callable[[AttackHit, str | None], None] | None = None,
+        on_new_hacking_device: Callable[[HackingDevice, str | None], None]
+        | None = None,
     ) -> None:
         self._options = options
         self._on_change = on_change
         self._on_new_flipper = on_new_flipper
         self._on_attack = on_attack
+        self._on_new_hacking_device = on_new_hacking_device
 
         self.live_flippers: dict[str, dict[str, Any]] = {}
+        self.live_hacking_devices: dict[str, dict[str, Any]] = {}
         self._attacks: deque[tuple[float, AttackHit]] = deque()
-        self._new_flipper_times: deque[float] = deque()
+        # Anti-spoof gates for new addresses: address -> first arrival in the
+        # window, and closed-until. One for Flippers, one per device type.
+        self._flipper_gate: dict[str, Any] = {"arrivals": {}, "until": 0.0}
+        self._device_gates: dict[str, dict[str, Any]] = {}
         # Address -> last time it advertised the HID service.
         self._hid_addresses: dict[str, float] = {}
-        self._rate_limited_until = 0.0
         self._last_attack_type: str | None = None
 
     # --- options helpers -----------------------------------------------------
@@ -71,6 +87,8 @@ class HomeOfFlippersDetector:
         flipper = identify_flipper(info)
         if flipper is not None:
             self._handle_flipper(flipper, getattr(info, "source", None), now)
+        elif (device := identify_hacking_device(info)) is not None:
+            self._handle_hacking_device(device, getattr(info, "source", None), now)
 
         if self._opt(CONF_ENABLE_ATTACK_DETECTION, DEFAULT_ENABLE_ATTACK_DETECTION):
             for hit in match_attacks(info):
@@ -83,14 +101,7 @@ class HomeOfFlippersDetector:
     ) -> None:
         is_new = flipper.address not in self.live_flippers
         if is_new:
-            window = self._opt(CONF_RATE_LIMIT_WINDOW, DEFAULT_RATE_LIMIT_WINDOW)
-            count = self._opt(CONF_RATE_LIMIT_COUNT, DEFAULT_RATE_LIMIT_COUNT)
-            self._new_flipper_times.append(now)
-            while self._new_flipper_times and now - self._new_flipper_times[0] > window:
-                self._new_flipper_times.popleft()
-            if len(self._new_flipper_times) >= count:
-                self._rate_limited_until = now + window
-            if now < self._rate_limited_until:
+            if not self._admit_new(self._flipper_gate, flipper.address, now):
                 # Suspected spoof-flood: do not trust this device.
                 return
             self.live_flippers[flipper.address] = {
@@ -112,6 +123,53 @@ class HomeOfFlippersDetector:
             record["info"] = flipper
             record["last_seen"] = now
             record["source"] = source
+
+    def _handle_hacking_device(
+        self, device: HackingDevice, source: str | None, now: float
+    ) -> None:
+        record = self.live_hacking_devices.get(device.address)
+        if record is not None:
+            # Re-sighting: bookkeeping only, like a Flipper's.
+            record["info"] = device
+            record["last_seen"] = now
+            record["source"] = source
+            return
+        gate = self._device_gates.setdefault(
+            device.device_type, {"arrivals": {}, "until": 0.0}
+        )
+        if device.address not in _FIXED_ADDRESSES and not self._admit_new(
+            gate, device.address, now
+        ):
+            # Suspected spoof-flood: do not trust this device.
+            return
+        self.live_hacking_devices[device.address] = {
+            "info": device,
+            "first_seen": now,
+            "last_seen": now,
+            "source": source,
+        }
+        if self._on_new_hacking_device is not None:
+            self._on_new_hacking_device(device, source)
+        self._emit()
+
+    def _admit_new(self, gate: dict[str, Any], address: str, now: float) -> bool:
+        """Whether a new address may be registered, or a spoof-flood is suspected.
+
+        Too many new addresses within the rate-limit window close the gate for
+        one window, so a spoofer cannot create a tracker per random address.
+        Each address counts once per window: a rejected device that keeps
+        advertising must not keep the gate closed.
+        """
+        window = self._opt(CONF_RATE_LIMIT_WINDOW, DEFAULT_RATE_LIMIT_WINDOW)
+        count = self._opt(CONF_RATE_LIMIT_COUNT, DEFAULT_RATE_LIMIT_COUNT)
+        arrivals: dict[str, float] = gate["arrivals"]
+        for mac in [mac for mac, seen in arrivals.items() if now - seen > window]:
+            del arrivals[mac]
+        if address not in arrivals:
+            arrivals[address] = now
+            if len(arrivals) >= count:
+                gate["until"] = now + window
+        return now >= gate["until"]
 
     def _handle_hid(self, info, now: float) -> None:
         """Report a keyboard flood when many addresses offer HID at once."""
@@ -147,15 +205,14 @@ class HomeOfFlippersDetector:
 
     # --- expiry --------------------------------------------------------------
     def expire(self, now: float) -> None:
-        """Remove stale flippers and drop attacks older than one minute."""
+        """Remove stale devices and drop attacks older than one minute."""
         stale = self._opt(CONF_STALE_TIMEOUT, DEFAULT_STALE_TIMEOUT)
-        removed = [
-            mac
-            for mac, rec in self.live_flippers.items()
-            if now - rec["last_seen"] > stale
-        ]
-        for mac in removed:
-            del self.live_flippers[mac]
+        removed = []
+        for live in (self.live_flippers, self.live_hacking_devices):
+            gone = [mac for mac, rec in live.items() if now - rec["last_seen"] > stale]
+            for mac in gone:
+                del live[mac]
+            removed.extend(gone)
         had_attacks = bool(self._attacks)
         while self._attacks and now - self._attacks[0][0] > 60:
             self._attacks.popleft()
@@ -163,7 +220,13 @@ class HomeOfFlippersDetector:
         # current: a Flipper present (its tracker rssi/last_seen), a Flipper
         # dropped out, or the rolling attack rate/window still counting (or just
         # emptied). Stays silent when fully idle so we never write for nothing.
-        if removed or self.live_flippers or self._attacks or had_attacks:
+        if (
+            removed
+            or self.live_flippers
+            or self.live_hacking_devices
+            or self._attacks
+            or had_attacks
+        ):
             self._emit()
 
     def _emit(self) -> None:
@@ -171,11 +234,10 @@ class HomeOfFlippersDetector:
             self._on_change()
 
     # --- read-only state -----------------------------------------------------
-    @property
-    def rate_limited(self) -> bool:
-        return len(self._new_flipper_times) >= self._opt(
-            CONF_RATE_LIMIT_COUNT, DEFAULT_RATE_LIMIT_COUNT
-        )
+    def rate_limited(self, now: float) -> bool:
+        """Whether any anti-spoof gate is closed right now."""
+        gates = [self._flipper_gate, *self._device_gates.values()]
+        return any(now < gate["until"] for gate in gates)
 
     @property
     def flipper_count(self) -> int:
@@ -184,6 +246,14 @@ class HomeOfFlippersDetector:
     @property
     def has_live_flipper(self) -> bool:
         return bool(self.live_flippers)
+
+    @property
+    def hacking_device_count(self) -> int:
+        return len(self.live_hacking_devices)
+
+    @property
+    def has_live_hacking_device(self) -> bool:
+        return bool(self.live_hacking_devices)
 
     @property
     def last_attack_type(self) -> str | None:

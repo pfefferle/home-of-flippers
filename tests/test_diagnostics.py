@@ -31,6 +31,14 @@ async def test_diagnostics_redacts_flipper_identity(hass: HomeAssistant):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     entry.runtime_data.process(FakeInfo(), now=1000.0)
+    entry.runtime_data.process(
+        FakeInfo(
+            address="a1:b2:c3:d4:e5:f6",
+            name="Pal",
+            service_uuids=["b34c0000-0000-0000-1337-000000000001"],
+        ),
+        now=1000.0,
+    )
 
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
 
@@ -40,5 +48,11 @@ async def test_diagnostics_redacts_flipper_identity(hass: HomeAssistant):
     assert flipper["info"]["name"] == "**REDACTED**"
     assert flipper["info"]["variant"] == "Black"
     assert flipper["source"] == "proxy-1"
+    device = diagnostics["hacking_devices"][0]
+    assert device["info"]["address"] == "**REDACTED**"
+    assert device["info"]["name"] == "**REDACTED**"
+    assert device["info"]["device_type"] == "PwnBeacon"
     assert "11:22:33:44:55:66" not in str(diagnostics)
+    assert "a1:b2:c3:d4:e5:f6" not in str(diagnostics)
+    assert "'Pal'" not in str(diagnostics)
     assert "Flipper Zilch" not in str(diagnostics)

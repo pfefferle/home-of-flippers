@@ -37,7 +37,7 @@ def test_every_entity_has_translated_name_and_icon():
     translations = json.loads((COMPONENT / "translations" / "en.json").read_text())
     icons = json.loads((COMPONENT / "icons.json").read_text())
     classes = list(_entity_classes())
-    assert len(classes) == 7
+    assert len(classes) == 10
 
     for platform, cls in classes:
         # Home Assistant's entity metaclass keeps _attr_* values here.

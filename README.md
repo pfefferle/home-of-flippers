@@ -1,6 +1,7 @@
 # Wall of Flippers for Home Assistant
 
-Passively detect nearby **Flipper Zero** devices and **BLE advertisement spam attacks**
+Passively detect nearby **Flipper Zero** devices, other **hacking devices** (Pwnagotchi
+PwnBeacon, Ghost ESP, Chameleon, Bruce, …) and **BLE advertisement spam attacks**
 (Sour Apple, Windows Swift Pair, Samsung, Android Fast Pair, LoveSpouse, fake keyboard floods)
 using Home Assistant's Bluetooth stack — including **ESPHome / Shelly Bluetooth proxies**.
 
@@ -24,9 +25,10 @@ Inspired by [Wall of Flippers](https://github.com/k3yomi/Wall-of-Flippers) by Ki
 
 ## Entities
 
-- `binary_sensor` Flipper Zero Detected / BLE Attack Detected
-- `sensor` Flippers Nearby / BLE Attacks per Minute / Last Attack Type
+- `binary_sensor` Flipper Zero Detected / BLE Attack Detected / Hacking Device Detected
+- `sensor` Flippers Nearby / BLE Attacks per Minute / Last Attack Type / Hacking Devices Nearby
 - `device_tracker` one per detected Flipper (variant, RSSI, detection type, first/last seen)
+- `device_tracker` one per other hacking device (device type, name, RSSI, first/last seen)
 - `event` BLE Attack (event type = attack kind)
 
 ## Events (for automations)
@@ -36,17 +38,20 @@ Inspired by [Wall of Flippers](https://github.com/k3yomi/Wall-of-Flippers) by Ki
 - `home_of_flippers_attack_detected` — `{attack_type, matched_signature, address, rssi, source}`,
   fired when an attack starts or its type changes, not for every spam advertisement.
   The `event` entity follows the same rule; **BLE Attacks per Minute** counts every one.
+- `home_of_flippers_hacking_device_detected` — `{device_type, address, name, rssi, source}`,
+  fired when another hacking device appears: first seen, or back after the stale timeout.
 
-## Removing old Flippers
+## Removing old devices
 
-Every Flipper ever seen gets its own `device_tracker`. After a restart, trackers of
-Flippers that have not come back show as unavailable; delete them under
-Settings → Entities.
+Every Flipper and other hacking device ever seen gets its own `device_tracker`.
+After a restart, trackers of devices that have not come back show as unavailable;
+delete them under Settings → Entities.
 
 ## Diagnostics
 
 Settings → Devices & Services → Home of Flippers → ⋮ → **Download diagnostics** gives the
-options, the live Flippers and the attack state. MAC addresses and names are redacted.
+options, the live Flippers and other hacking devices, and the attack state. MAC
+addresses and names are redacted.
 
 ## Options
 
@@ -74,6 +79,25 @@ data, service UUIDs) against known spam signatures.
 A fake keyboard flood is reported when 5 or more different addresses advertise
 the HID service within 10 seconds. One keyboard or mouse alone does not trigger it,
 but five devices pairing at the same moment would.
+
+## Other hacking devices
+
+Matched by fixed values from their firmware's advertising packet:
+
+| Device | Matched by | Advertised |
+|---|---|---|
+| [PwnBeacon](https://github.com/pfefferle/PwnBeacon) (Pwnagotchi BLE, Palnagotchi) | service UUID `b34c0000-…-000000000001` | always |
+| Ghost ESP | service UUID of the BLE Bridge | in Bridge mode |
+| Evil-M5Project | service UUID of the Totem Compass | in Totem mode |
+| Chameleon Ultra / Lite | name `ChameleonUltra` / `ChameleonLite` | while awake |
+| HackRF PortaPack Mayhem | name `HackRF` and the battery service | in the BLE Comm app |
+| Bruce | its four fixed BLE keyboard addresses | in the BLE keyboard modes |
+
+Bruce uses a different address in each keyboard mode, so switching modes can
+show one Bruce as two devices for a while.
+
+ESP32 Marauder and M5Stick NEMO only advertise while they send spam, with random
+addresses, so they show up as attacks, not as devices.
 
 ## Disclaimer
 

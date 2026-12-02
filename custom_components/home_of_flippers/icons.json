@@ -9,6 +9,12 @@
         "state": {
           "on": "mdi:shield-alert"
         }
+      },
+      "hacking_device_detected": {
+        "default": "mdi:incognito-off",
+        "state": {
+          "on": "mdi:incognito"
+        }
       }
     },
     "sensor": {
@@ -20,6 +26,9 @@
       },
       "last_attack_type": {
         "default": "mdi:shield-alert"
+      },
+      "hacking_devices_nearby": {
+        "default": "mdi:incognito"
       }
     },
     "event": {
@@ -30,6 +39,9 @@
     "device_tracker": {
       "flipper": {
         "default": "mdi:dolphin"
+      },
+      "hacking_device": {
+        "default": "mdi:incognito"
       }
     }
   }

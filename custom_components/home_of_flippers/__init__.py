@@ -13,12 +13,14 @@ import homeassistant.util.dt as dt_util
 from .const import (
     EVENT_ATTACK_DETECTED,
     EVENT_FLIPPER_DETECTED,
+    EVENT_HACKING_DEVICE_DETECTED,
     PLATFORMS,
     SIGNAL_ATTACK,
     SIGNAL_NEW_FLIPPER,
+    SIGNAL_NEW_HACKING_DEVICE,
     SIGNAL_UPDATE,
 )
-from .detection import AttackHit, FlipperInfo
+from .detection import AttackHit, FlipperInfo, HackingDevice
 from .detector import HomeOfFlippersDetector
 
 type HomeOfFlippersConfigEntry = ConfigEntry[HomeOfFlippersDetector]
@@ -66,11 +68,28 @@ async def async_setup_entry(
             },
         )
 
+    @callback
+    def _on_new_hacking_device(device: HackingDevice, source: str | None) -> None:
+        async_dispatcher_send(
+            hass, SIGNAL_NEW_HACKING_DEVICE.format(entry.entry_id), device, source
+        )
+        hass.bus.async_fire(
+            EVENT_HACKING_DEVICE_DETECTED,
+            {
+                "device_type": device.device_type,
+                "address": device.address,
+                "name": device.name,
+                "rssi": device.rssi,
+                "source": source,
+            },
+        )
+
     detector = HomeOfFlippersDetector(
         dict(entry.options),
         on_change=_on_change,
         on_new_flipper=_on_new_flipper,
         on_attack=_on_attack,
+        on_new_hacking_device=_on_new_hacking_device,
     )
     entry.runtime_data = detector
 

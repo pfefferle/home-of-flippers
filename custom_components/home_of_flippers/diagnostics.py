@@ -10,7 +10,7 @@ import homeassistant.util.dt as dt_util
 
 from . import HomeOfFlippersConfigEntry
 
-# Flipper addresses and names belong to other people's devices.
+# Addresses and names of detected devices belong to other people.
 TO_REDACT = {"address", "name"}
 
 
@@ -20,19 +20,25 @@ async def async_get_config_entry_diagnostics(
     """Return the options and the detector state."""
     detector = entry.runtime_data
     now = dt_util.utcnow().timestamp()
-    flippers = [
-        {
-            "info": asdict(record["info"]),
-            "source": record["source"],
-            "seconds_since_first_seen": round(now - record["first_seen"]),
-            "seconds_since_last_seen": round(now - record["last_seen"]),
-        }
-        for record in detector.live_flippers.values()
-    ]
+
+    def _records(live: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+        return [
+            {
+                "info": asdict(record["info"]),
+                "source": record["source"],
+                "seconds_since_first_seen": round(now - record["first_seen"]),
+                "seconds_since_last_seen": round(now - record["last_seen"]),
+            }
+            for record in live.values()
+        ]
+
     return {
         "options": dict(entry.options),
-        "flippers": async_redact_data(flippers, TO_REDACT),
-        "rate_limited": detector.rate_limited,
+        "flippers": async_redact_data(_records(detector.live_flippers), TO_REDACT),
+        "hacking_devices": async_redact_data(
+            _records(detector.live_hacking_devices), TO_REDACT
+        ),
+        "rate_limited": detector.rate_limited(now),
         "attack_active": detector.attack_active(now),
         "attacks_last_minute": detector.attack_count_last_minute(now),
         "last_attack_type": detector.last_attack_type,

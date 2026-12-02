@@ -15,6 +15,7 @@ from .const import (
     FLIPPER_OUIS,
     FLIPPER_UUID_PREFIX,
     FLIPPER_VARIANTS,
+    HACKING_DEVICES,
     HID_SERVICE_UUID,
 )
 
@@ -28,6 +29,16 @@ class FlipperInfo:
     variant: str
     detection_type: str
     uid: str
+    rssi: int
+
+
+@dataclass(frozen=True)
+class HackingDevice:
+    """A detected hacking device other than a Flipper Zero."""
+
+    address: str
+    name: str
+    device_type: str
     rssi: int
 
 
@@ -144,6 +155,23 @@ def _identify_flipper_in_hid_mode(info, name: str, address: str) -> FlipperInfo 
     return FlipperInfo(
         address, name, "Unknown (HID mode)", detection_type, HID_SERVICE_UUID, rssi
     )
+
+
+def identify_hacking_device(info) -> HackingDevice | None:
+    """Classify an advertisement as a known hacking device, or return None."""
+    name = info.name or ""
+    address = info.address.lower()
+    uuids = {uuid.lower() for uuid in info.service_uuids or []}
+    for device_type, fingerprint in HACKING_DEVICES:
+        if "name" in fingerprint and name != fingerprint["name"]:
+            continue
+        if "address" in fingerprint and address != fingerprint["address"]:
+            continue
+        if "service_uuid" in fingerprint and fingerprint["service_uuid"] not in uuids:
+            continue
+        rssi = info.rssi if info.rssi is not None else 0
+        return HackingDevice(address, name, device_type, rssi)
+    return None
 
 
 def match_attacks(info) -> list[AttackHit]:

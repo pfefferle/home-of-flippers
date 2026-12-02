@@ -18,6 +18,7 @@ async def async_setup_entry(
             FlippersNearbySensor(entry),
             AttacksPerMinuteSensor(entry),
             LastAttackTypeSensor(entry),
+            HackingDevicesNearbySensor(entry),
         ]
     )
 
@@ -60,3 +61,17 @@ class LastAttackTypeSensor(HomeOfFlippersBaseEntity, SensorEntity):
     @property
     def native_value(self) -> str:
         return humanize_attack_type(self._detector.last_attack_type)
+
+
+class HackingDevicesNearbySensor(HomeOfFlippersBaseEntity, SensorEntity):
+    _attr_translation_key = "hacking_devices_nearby"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "devices"
+
+    def __init__(self, entry) -> None:
+        super().__init__(entry)
+        self._attr_unique_id = f"{entry.entry_id}_hacking_devices_nearby"
+
+    @property
+    def native_value(self) -> int:
+        return self._detector.hacking_device_count

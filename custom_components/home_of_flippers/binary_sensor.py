@@ -16,7 +16,11 @@ async def async_setup_entry(
     hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback
 ) -> None:
     async_add_entities(
-        [FlipperDetectedBinarySensor(entry), AttackDetectedBinarySensor(entry)]
+        [
+            FlipperDetectedBinarySensor(entry),
+            AttackDetectedBinarySensor(entry),
+            HackingDeviceDetectedBinarySensor(entry),
+        ]
     )
 
 
@@ -44,3 +48,16 @@ class AttackDetectedBinarySensor(HomeOfFlippersBaseEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool:
         return self._detector.attack_active(dt_util.utcnow().timestamp())
+
+
+class HackingDeviceDetectedBinarySensor(HomeOfFlippersBaseEntity, BinarySensorEntity):
+    _attr_translation_key = "hacking_device_detected"
+    _attr_device_class = BinarySensorDeviceClass.OCCUPANCY
+
+    def __init__(self, entry) -> None:
+        super().__init__(entry)
+        self._attr_unique_id = f"{entry.entry_id}_hacking_device_detected"
+
+    @property
+    def is_on(self) -> bool:
+        return self._detector.has_live_hacking_device
