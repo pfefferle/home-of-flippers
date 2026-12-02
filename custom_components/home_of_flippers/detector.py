@@ -104,15 +104,17 @@ class HomeOfFlippersDetector:
         prev_type = self._last_attack_type
         self._attacks.append((now, hit))
         self._last_attack_type = hit.attack_type
+        # Report only on a meaningful transition: the attack window opening,
+        # or a different attack type. A spam flood sends tens of matching
+        # advertisements per second; reporting each one would fire a bus event
+        # and an event-entity write per advertisement and flood the recorder.
+        # Every hit still counts in _attacks, and the rolling rate/window
+        # sensors are refreshed by the expire tick.
+        if was_active and self._last_attack_type == prev_type:
+            return
         if self._on_attack is not None:
-            # Per-hit signal for the event entity, bus event and automations.
             self._on_attack(hit, source)
-        # Refresh aggregate entity state only on a meaningful transition: the
-        # attack window opening, or a different attack type. A same-type flood
-        # would otherwise rewrite state on every advertisement; the rolling
-        # rate/window sensors are instead refreshed by the expire tick.
-        if not was_active or self._last_attack_type != prev_type:
-            self._emit()
+        self._emit()
 
     # --- expiry --------------------------------------------------------------
     def expire(self, now: float) -> None:

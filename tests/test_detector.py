@@ -110,21 +110,36 @@ def test_repeat_sighting_does_not_rewrite_state():
     assert len(changes) == 1
 
 
-def test_attack_flood_throttles_aggregate_writes():
-    # Every advertisement is reported per-hit (event/automations), but the
-    # aggregate state is written only once when the attack window opens.
+def test_attack_flood_reports_only_transitions():
+    # A same-type flood is reported (event/automations) and written to the
+    # aggregate state once, when the attack window opens; every hit still
+    # counts towards the per-minute rate.
     changes, hits = [], []
     det = HomeOfFlippersDetector(
         OPTIONS,
         on_change=lambda: changes.append(True),
         on_attack=lambda hit, src: hits.append(hit),
     )
-    info = FakeInfo(manufacturer_data={0x0006: bytes.fromhex("030080aabbcc")})
-    det.process(info, now=2000.0)
-    det.process(info, now=2000.5)
-    det.process(info, now=2001.0)
-    assert len(hits) == 3
+    swift = FakeInfo(manufacturer_data={0x0006: bytes.fromhex("030080aabbcc")})
+    det.process(swift, now=2000.0)
+    det.process(swift, now=2000.5)
+    det.process(swift, now=2001.0)
+    assert len(hits) == 1
     assert len(changes) == 1
+    assert det.attack_count_last_minute(now=2001.0) == 3
+
+    # A different attack type while the window is open is reported.
+    android = FakeInfo(manufacturer_data={0xFE2C: bytes.fromhex("aabbccdd")})
+    det.process(android, now=2002.0)
+    assert [h.attack_type for h in hits] == [
+        "BLE_WINDOWS_SWIFT_PAIR_SHORT",
+        "BLE_ANDROID_DEVICE_CONNECT",
+    ]
+    assert len(changes) == 2
+
+    # Once the window has closed, the next hit opens a new attack.
+    det.process(swift, now=2002.0 + 61)
+    assert len(hits) == 3
 
 
 def test_expire_refreshes_while_window_open_and_is_silent_when_idle():
