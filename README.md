@@ -1,7 +1,7 @@
 # Wall of Flippers for Home Assistant
 
 Passively detect nearby **Flipper Zero** devices and **BLE advertisement spam attacks**
-(Sour Apple, Windows Swift Pair, Samsung, Android Fast Pair, LoveSpouse, HID flood)
+(Sour Apple, Windows Swift Pair, Samsung, Android Fast Pair, LoveSpouse)
 using Home Assistant's Bluetooth stack — including **ESPHome / Shelly Bluetooth proxies**.
 
 Inspired by [Wall of Flippers](https://github.com/k3yomi/Wall-of-Flippers) by Kiyomi & Jbohack.

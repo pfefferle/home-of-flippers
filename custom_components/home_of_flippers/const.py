@@ -17,7 +17,6 @@ FLIPPER_OUIS = ("80:e1:26", "80:e1:27", "0c:fa:22")
 
 # --- BLE attack signatures ("_" = one wildcard nibble) -----------------------
 ATTACK_SIGNATURES = (
-    ("00001812-0000-1000-8000-00805f9b34fb", "BLE_HUMAN_INTERFACE_DEVICE"),
     ("4c000719010_2055_______________", "BLE_APPLE_DEVICE_POPUP_CLOSE"),
     ("4c000f05c00____________________", "BLE_APPLE_ACTION_MODAL_LONG"),
     ("4c00071907_____________________", "BLE_APPLE_DEVICE_CONNECT"),

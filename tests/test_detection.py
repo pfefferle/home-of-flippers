@@ -95,10 +95,11 @@ def test_matches_android_fast_pair_from_service_data():
     assert "BLE_ANDROID_DEVICE_CONNECT" in types
 
 
-def test_matches_hid_from_service_uuid():
+def test_ble_keyboard_is_not_an_attack():
+    # Every BLE keyboard, mouse and remote advertises the HID service while
+    # pairing; on its own it says nothing about an attack.
     info = FakeInfo(service_uuids=["00001812-0000-1000-8000-00805f9b34fb"])
-    types = {hit.attack_type for hit in match_attacks(info)}
-    assert "BLE_HUMAN_INTERFACE_DEVICE" in types
+    assert match_attacks(info) == []
 
 
 def test_benign_advertisement_no_attack():
