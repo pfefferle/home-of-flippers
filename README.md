@@ -11,11 +11,16 @@ Inspired by [Wall of Flippers](https://github.com/k3yomi/Wall-of-Flippers) by Ki
 - Home Assistant 2024.8.0+
 - The `bluetooth` integration active, with at least one local adapter or Bluetooth proxy.
 
-## Installation (HACS)
+<!-- ha-marketplace:exclude-start -->
+## Installation
 
-1. HACS → Integrations → ⋮ → Custom repositories → add this repo as an **Integration**.
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pfefferle&repository=home-of-flippers&category=integration)
+
+1. Open the link above, or go to Settings → Marketplace and add this repository as an **Integration**.
+   On Home Assistant 2026.10 or older, use HACS → Integrations → ⋮ → Custom repositories instead.
 2. Install **Home of Flippers**, restart Home Assistant.
 3. Settings → Devices & Services → Add Integration → **Home of Flippers**.
+<!-- ha-marketplace:exclude-end -->
 
 ## Entities
 

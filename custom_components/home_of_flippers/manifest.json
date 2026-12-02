@@ -1,6 +1,7 @@
 {
   "domain": "home_of_flippers",
   "name": "Home of Flippers",
+  "categories": ["security_safety"],
   "codeowners": ["@pfefferle"],
   "config_flow": true,
   "dependencies": ["bluetooth"],
