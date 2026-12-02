@@ -8,7 +8,7 @@ Inspired by [Wall of Flippers](https://github.com/k3yomi/Wall-of-Flippers) by Ki
 
 ## Requirements
 
-- Home Assistant 2024.8.0+
+- Home Assistant 2024.12.0+
 - The `bluetooth` integration active, with at least one local adapter or Bluetooth proxy.
 
 <!-- ha-marketplace:exclude-start -->
@@ -31,8 +31,22 @@ Inspired by [Wall of Flippers](https://github.com/k3yomi/Wall-of-Flippers) by Ki
 
 ## Events (for automations)
 
-- `home_of_flippers_flipper_detected` — `{address, name, variant, detection_type, rssi, source}`
-- `home_of_flippers_attack_detected` — `{attack_type, matched_signature, address, rssi, source}`
+- `home_of_flippers_flipper_detected` — `{address, name, variant, detection_type, rssi, source}`,
+  fired when a Flipper appears: first seen, or back after the stale timeout.
+- `home_of_flippers_attack_detected` — `{attack_type, matched_signature, address, rssi, source}`,
+  fired when an attack starts or its type changes, not for every spam advertisement.
+  The `event` entity follows the same rule; **BLE Attacks per Minute** counts every one.
+
+## Removing old Flippers
+
+Every Flipper ever seen gets its own `device_tracker`. After a restart, trackers of
+Flippers that have not come back show as unavailable; delete them under
+Settings → Entities.
+
+## Diagnostics
+
+Settings → Devices & Services → Home of Flippers → ⋮ → **Download diagnostics** gives the
+options, the live Flippers and the attack state. MAC addresses and names are redacted.
 
 ## Options
 
