@@ -23,5 +23,31 @@
         }
       }
     }
+  },
+  "entity": {
+    "binary_sensor": {
+      "flipper_detected": {
+        "name": "Flipper Zero Detected"
+      },
+      "attack_detected": {
+        "name": "BLE Attack Detected"
+      }
+    },
+    "sensor": {
+      "flippers_nearby": {
+        "name": "Flippers Nearby"
+      },
+      "attacks_per_minute": {
+        "name": "BLE Attacks per Minute"
+      },
+      "last_attack_type": {
+        "name": "Last Attack Type"
+      }
+    },
+    "event": {
+      "ble_attack": {
+        "name": "BLE Attack"
+      }
+    }
   }
 }

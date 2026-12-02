@@ -33,7 +33,7 @@ class HomeOfFlippersTracker(ScannerEntity):
     """Tracks a single Flipper by MAC address (home when recently seen)."""
 
     _attr_should_poll = False
-    _attr_icon = "mdi:dolphin"
+    _attr_translation_key = "flipper"
 
     def __init__(self, entry, address: str) -> None:
         self._entry = entry

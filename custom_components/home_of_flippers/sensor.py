@@ -23,8 +23,7 @@ async def async_setup_entry(
 
 
 class FlippersNearbySensor(HomeOfFlippersBaseEntity, SensorEntity):
-    _attr_name = "Flippers Nearby"
-    _attr_icon = "mdi:dolphin"
+    _attr_translation_key = "flippers_nearby"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = "flippers"
 
@@ -38,8 +37,7 @@ class FlippersNearbySensor(HomeOfFlippersBaseEntity, SensorEntity):
 
 
 class AttacksPerMinuteSensor(HomeOfFlippersBaseEntity, SensorEntity):
-    _attr_name = "BLE Attacks per Minute"
-    _attr_icon = "mdi:shield-alert"
+    _attr_translation_key = "attacks_per_minute"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = "attacks/min"
 
@@ -53,8 +51,7 @@ class AttacksPerMinuteSensor(HomeOfFlippersBaseEntity, SensorEntity):
 
 
 class LastAttackTypeSensor(HomeOfFlippersBaseEntity, SensorEntity):
-    _attr_name = "Last Attack Type"
-    _attr_icon = "mdi:shield-alert"
+    _attr_translation_key = "last_attack_type"
 
     def __init__(self, entry) -> None:
         super().__init__(entry)

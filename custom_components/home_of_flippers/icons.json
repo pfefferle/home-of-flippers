@@ -1,0 +1,36 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "flipper_detected": {
+        "default": "mdi:dolphin"
+      },
+      "attack_detected": {
+        "default": "mdi:shield-check",
+        "state": {
+          "on": "mdi:shield-alert"
+        }
+      }
+    },
+    "sensor": {
+      "flippers_nearby": {
+        "default": "mdi:dolphin"
+      },
+      "attacks_per_minute": {
+        "default": "mdi:shield-alert"
+      },
+      "last_attack_type": {
+        "default": "mdi:shield-alert"
+      }
+    },
+    "event": {
+      "ble_attack": {
+        "default": "mdi:shield-alert"
+      }
+    },
+    "device_tracker": {
+      "flipper": {
+        "default": "mdi:dolphin"
+      }
+    }
+  }
+}

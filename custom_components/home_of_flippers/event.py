@@ -22,8 +22,7 @@ class BleAttackEvent(EventEntity):
 
     _attr_has_entity_name = True
     _attr_should_poll = False
-    _attr_name = "BLE Attack"
-    _attr_icon = "mdi:shield-alert"
+    _attr_translation_key = "ble_attack"
     _attr_device_class = EventDeviceClass.MOTION
     _attr_event_types = [humanize_attack_type(t) for t in ATTACK_TYPES]
 

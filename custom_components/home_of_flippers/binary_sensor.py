@@ -21,8 +21,7 @@ async def async_setup_entry(
 
 
 class FlipperDetectedBinarySensor(HomeOfFlippersBaseEntity, BinarySensorEntity):
-    _attr_name = "Flipper Zero Detected"
-    _attr_icon = "mdi:dolphin"
+    _attr_translation_key = "flipper_detected"
     _attr_device_class = BinarySensorDeviceClass.OCCUPANCY
 
     def __init__(self, entry) -> None:
@@ -35,8 +34,7 @@ class FlipperDetectedBinarySensor(HomeOfFlippersBaseEntity, BinarySensorEntity):
 
 
 class AttackDetectedBinarySensor(HomeOfFlippersBaseEntity, BinarySensorEntity):
-    _attr_name = "BLE Attack Detected"
-    _attr_icon = "mdi:shield-alert"
+    _attr_translation_key = "attack_detected"
     _attr_device_class = BinarySensorDeviceClass.SAFETY
 
     def __init__(self, entry) -> None:
