@@ -18,8 +18,18 @@ from .const import (
     DEFAULT_RATE_LIMIT_WINDOW,
     DEFAULT_RSSI_FLOOR,
     DEFAULT_STALE_TIMEOUT,
+    HID_SERVICE_UUID,
+    KEYBOARD_FLOOD,
+    KEYBOARD_FLOOD_ADDRESSES,
+    KEYBOARD_FLOOD_WINDOW,
 )
-from .detection import AttackHit, FlipperInfo, identify_flipper, match_attacks
+from .detection import (
+    AttackHit,
+    FlipperInfo,
+    advertises_hid,
+    identify_flipper,
+    match_attacks,
+)
 
 
 class HomeOfFlippersDetector:
@@ -41,6 +51,8 @@ class HomeOfFlippersDetector:
         self.live_flippers: dict[str, dict[str, Any]] = {}
         self._attacks: deque[tuple[float, AttackHit]] = deque()
         self._new_flipper_times: deque[float] = deque()
+        # Address -> last time it advertised the HID service.
+        self._hid_addresses: dict[str, float] = {}
         self._rate_limited_until = 0.0
         self._last_attack_type: str | None = None
 
@@ -63,6 +75,8 @@ class HomeOfFlippersDetector:
         if self._opt(CONF_ENABLE_ATTACK_DETECTION, DEFAULT_ENABLE_ATTACK_DETECTION):
             for hit in match_attacks(info):
                 self._handle_attack(hit, getattr(info, "source", None), now)
+            if advertises_hid(info):
+                self._handle_hid(info, now)
 
     def _handle_flipper(
         self, flipper: FlipperInfo, source: str | None, now: float
@@ -98,6 +112,21 @@ class HomeOfFlippersDetector:
             record["info"] = flipper
             record["last_seen"] = now
             record["source"] = source
+
+    def _handle_hid(self, info, now: float) -> None:
+        """Report a keyboard flood when many addresses offer HID at once."""
+        address = info.address.lower()
+        self._hid_addresses[address] = now
+        self._hid_addresses = {
+            mac: seen
+            for mac, seen in self._hid_addresses.items()
+            if now - seen <= KEYBOARD_FLOOD_WINDOW
+        }
+        if len(self._hid_addresses) < KEYBOARD_FLOOD_ADDRESSES:
+            return
+        rssi = info.rssi if info.rssi is not None else 0
+        hit = AttackHit(KEYBOARD_FLOOD, HID_SERVICE_UUID, address, rssi)
+        self._handle_attack(hit, getattr(info, "source", None), now)
 
     def _handle_attack(self, hit: AttackHit, source: str | None, now: float) -> None:
         was_active = self.attack_active(now)

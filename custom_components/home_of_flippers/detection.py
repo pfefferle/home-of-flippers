@@ -121,13 +121,18 @@ def identify_flipper(info) -> FlipperInfo | None:
     return FlipperInfo(address, name, variant, detection_type, uid, rssi)
 
 
+def advertises_hid(info) -> bool:
+    """Whether the advertisement offers the HID service (keyboard, mouse, remote)."""
+    return HID_SERVICE_UUID in (uuid.lower() for uuid in info.service_uuids or [])
+
+
 def _identify_flipper_in_hid_mode(info, name: str, address: str) -> FlipperInfo | None:
     """Classify a Flipper running as BLE remote or BadKB, or return None.
 
     The HID service alone is any BLE keyboard; it needs a Flipper's default
     name or MAC prefix as well. A custom name and MAC cannot be detected.
     """
-    if HID_SERVICE_UUID not in (uuid.lower() for uuid in info.service_uuids or []):
+    if not advertises_hid(info):
         return None
     if name.lower().startswith(FLIPPER_HID_NAME_PREFIXES):
         detection_type = "Name"

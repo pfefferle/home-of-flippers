@@ -31,7 +31,17 @@ ATTACK_SIGNATURES = (
     ("0600030080_____________________", "BLE_WINDOWS_SWIFT_PAIR_SHORT"),
     ("ff006db643ce97fe427c___________", "BLE_LOVE_TOYS_SHORT_DISTANCE"),
 )
-ATTACK_TYPES = tuple(dict.fromkeys(attack_type for _, attack_type in ATTACK_SIGNATURES))
+# Fake keyboards with random MACs, e.g. to fill the Bluetooth settings list.
+# One keyboard never advertises from this many addresses this quickly.
+KEYBOARD_FLOOD = "BLE_KEYBOARD_FLOOD"
+KEYBOARD_FLOOD_ADDRESSES = 5
+KEYBOARD_FLOOD_WINDOW = 10  # seconds
+
+ATTACK_TYPES = tuple(
+    dict.fromkeys(
+        [*(attack_type for _, attack_type in ATTACK_SIGNATURES), KEYBOARD_FLOOD]
+    )
+)
 
 # --- Home Assistant bus events -----------------------------------------------
 EVENT_FLIPPER_DETECTED = "home_of_flippers_flipper_detected"

@@ -1,7 +1,7 @@
 # Wall of Flippers for Home Assistant
 
 Passively detect nearby **Flipper Zero** devices and **BLE advertisement spam attacks**
-(Sour Apple, Windows Swift Pair, Samsung, Android Fast Pair, LoveSpouse)
+(Sour Apple, Windows Swift Pair, Samsung, Android Fast Pair, LoveSpouse, fake keyboard floods)
 using Home Assistant's Bluetooth stack — including **ESPHome / Shelly Bluetooth proxies**.
 
 Inspired by [Wall of Flippers](https://github.com/k3yomi/Wall-of-Flippers) by Kiyomi & Jbohack.
@@ -70,6 +70,10 @@ a slightly different MAC address, so it gets its own tracker.
 BLE attacks are matched by
 wildcard-comparing reconstructed advertisement hex (manufacturer data, service
 data, service UUIDs) against known spam signatures.
+
+A fake keyboard flood is reported when 5 or more different addresses advertise
+the HID service within 10 seconds. One keyboard or mouse alone does not trigger it,
+but five devices pairing at the same moment would.
 
 ## Disclaimer
 

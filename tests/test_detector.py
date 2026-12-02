@@ -162,3 +162,48 @@ def test_attack_detection_can_be_disabled():
     info = FakeInfo(manufacturer_data={0x0006: bytes.fromhex("030080aabbcc")})
     det.process(info, now=2000.0)
     assert det.attack_active(now=2000.0) is False
+
+
+HID = "00001812-0000-1000-8000-00805f9b34fb"
+
+
+def _keyboard(n):
+    return FakeInfo(address=f"aa:bb:cc:dd:ee:{n:02x}", service_uuids=[HID])
+
+
+def test_keyboard_flood_needs_five_addresses_within_ten_seconds():
+    hits = []
+    det = HomeOfFlippersDetector(OPTIONS, on_attack=lambda hit, src: hits.append(hit))
+    for n in range(4):
+        det.process(_keyboard(n), now=2000.0 + n)
+    assert hits == []
+    assert det.attack_active(now=2004.0) is False
+
+    det.process(_keyboard(4), now=2004.0)
+    assert [h.attack_type for h in hits] == ["BLE_KEYBOARD_FLOOD"]
+    assert det.attack_active(now=2004.0) is True
+
+
+def test_one_keyboard_advertising_often_is_no_flood():
+    hits = []
+    det = HomeOfFlippersDetector(OPTIONS, on_attack=lambda hit, src: hits.append(hit))
+    for n in range(50):
+        det.process(_keyboard(1), now=2000.0 + n * 0.1)
+    assert hits == []
+
+
+def test_keyboards_spread_over_time_are_no_flood():
+    hits = []
+    det = HomeOfFlippersDetector(OPTIONS, on_attack=lambda hit, src: hits.append(hit))
+    for n in range(10):
+        det.process(_keyboard(n), now=2000.0 + n * 3)
+    assert hits == []
+
+
+def test_keyboard_flood_respects_disabled_attack_detection():
+    hits = []
+    opts = dict(OPTIONS, **{CONF_ENABLE_ATTACK_DETECTION: False})
+    det = HomeOfFlippersDetector(opts, on_attack=lambda hit, src: hits.append(hit))
+    for n in range(10):
+        det.process(_keyboard(n), now=2000.0)
+    assert hits == []
