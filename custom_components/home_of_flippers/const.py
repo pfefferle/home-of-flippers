@@ -14,6 +14,10 @@ FLIPPER_VARIANTS = {
 }
 # Flipper Devices Inc BLE OUIs (lowercase, colon-separated)
 FLIPPER_OUIS = ("80:e1:26", "80:e1:27", "0c:fa:22")
+# BLE remote and BadKB mode advertise the HID profile instead of 0x308x. Their
+# default names (all firmwares) keep one of these prefixes, lowercase.
+HID_SERVICE_UUID = "00001812" + BASE_UUID_SUFFIX
+FLIPPER_HID_NAME_PREFIXES = ("control ", "badusb ", "badkb ")
 
 # --- BLE attack signatures ("_" = one wildcard nibble) -----------------------
 ATTACK_SIGNATURES = (

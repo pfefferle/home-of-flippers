@@ -59,7 +59,15 @@ anti-spoof rate-limit count/window are configurable via the integration's
 Flipper Zero devices are identified from their advertised 128-bit service UUID
 (`00003081/82/83-…` → Black / White / Transparent; other `0000308x-…` →
 Spoofed/Unknown), refined by name (`flipper…`) or the Flipper Devices Inc MAC
-OUIs (`80:e1:26`, `80:e1:27`, `0c:fa:22`). BLE attacks are matched by
+OUIs (`80:e1:26`, `80:e1:27`, `0c:fa:22`).
+
+As BLE remote or BadKB, a Flipper advertises the HID service instead. It is
+detected as "Unknown (HID mode)" when it also keeps its default name
+(`Control …`, `BadUSB …`, `BadKB …`) or MAC prefix. With a custom name and MAC
+it looks like any BLE keyboard and is not detected. In HID mode a Flipper uses
+a slightly different MAC address, so it gets its own tracker.
+
+BLE attacks are matched by
 wildcard-comparing reconstructed advertisement hex (manufacturer data, service
 data, service UUIDs) against known spam signatures.
 

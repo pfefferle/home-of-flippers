@@ -65,6 +65,35 @@ def test_non_flipper_returns_none():
     assert identify_flipper(info) is None
 
 
+HID = "00001812-0000-1000-8000-00805f9b34fb"
+
+
+def test_identifies_flipper_in_hid_mode_by_name():
+    # BLE remote and BadKB use the HID profile: no 0x308x UUID, but the
+    # default name keeps a Flipper prefix.
+    for name in ("Control Zilch", "BadUSB Zilch", "BadKB Zilch"):
+        result = identify_flipper(FakeInfo(name=name, service_uuids=[HID]))
+        assert result is not None, name
+        assert result.variant == "Unknown (HID mode)"
+        assert result.detection_type == "Name"
+        assert result.uid == HID
+
+
+def test_identifies_flipper_in_hid_mode_by_oui():
+    info = FakeInfo(address="80:E1:26:12:34:56", name="Zilch", service_uuids=[HID])
+    result = identify_flipper(info)
+    assert result.variant == "Unknown (HID mode)"
+    assert result.detection_type == "Address"
+
+
+def test_ble_keyboard_is_not_a_flipper():
+    assert identify_flipper(FakeInfo(name="MX Keys", service_uuids=[HID])) is None
+    assert identify_flipper(FakeInfo(name="Control Zilch")) is None
+    assert (
+        identify_flipper(FakeInfo(address="80:e1:26:12:34:56", name="Zilch")) is None
+    )
+
+
 def test_matches_apple_popup_close_from_manufacturer_data():
     info = FakeInfo(
         manufacturer_data={0x004C: bytes.fromhex("0719010f2055aabbccddeeff0011223344")}

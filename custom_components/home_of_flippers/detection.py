@@ -11,9 +11,11 @@ from dataclasses import dataclass
 from .const import (
     ATTACK_SIGNATURES,
     BASE_UUID_SUFFIX,
+    FLIPPER_HID_NAME_PREFIXES,
     FLIPPER_OUIS,
     FLIPPER_UUID_PREFIX,
     FLIPPER_VARIANTS,
+    HID_SERVICE_UUID,
 )
 
 
@@ -103,11 +105,11 @@ def identify_flipper(info) -> FlipperInfo | None:
             BASE_UUID_SUFFIX
         ):
             variant, uid = "Spoofed/Unknown", service_uuid
-    if variant is None:
-        return None
-
     name = info.name or ""
     address = info.address.lower()
+    if variant is None:
+        return _identify_flipper_in_hid_mode(info, name, address)
+
     if name.lower().startswith("flipper"):
         detection_type = "Name"
     elif address.startswith(FLIPPER_OUIS):
@@ -117,6 +119,26 @@ def identify_flipper(info) -> FlipperInfo | None:
 
     rssi = info.rssi if info.rssi is not None else 0
     return FlipperInfo(address, name, variant, detection_type, uid, rssi)
+
+
+def _identify_flipper_in_hid_mode(info, name: str, address: str) -> FlipperInfo | None:
+    """Classify a Flipper running as BLE remote or BadKB, or return None.
+
+    The HID service alone is any BLE keyboard; it needs a Flipper's default
+    name or MAC prefix as well. A custom name and MAC cannot be detected.
+    """
+    if HID_SERVICE_UUID not in (uuid.lower() for uuid in info.service_uuids or []):
+        return None
+    if name.lower().startswith(FLIPPER_HID_NAME_PREFIXES):
+        detection_type = "Name"
+    elif address.startswith(FLIPPER_OUIS):
+        detection_type = "Address"
+    else:
+        return None
+    rssi = info.rssi if info.rssi is not None else 0
+    return FlipperInfo(
+        address, name, "Unknown (HID mode)", detection_type, HID_SERVICE_UUID, rssi
+    )
 
 
 def match_attacks(info) -> list[AttackHit]:
