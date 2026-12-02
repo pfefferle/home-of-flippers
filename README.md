@@ -80,6 +80,11 @@ A fake keyboard flood is reported when 5 or more different addresses advertise
 the HID service within 10 seconds. One keyboard or mouse alone does not trigger it,
 but five devices pairing at the same moment would.
 
+A spoofing tool can advertise many fake Flippers with random addresses. When 3 or
+more new addresses of one kind (Flippers, or one type of hacking device) show up
+within 5 seconds, new devices of that kind are ignored until 5 seconds after the
+flood ends. Both numbers are options. Bruce's fixed addresses are never held back.
+
 ## Other hacking devices
 
 Matched by fixed values from their firmware's advertising packet:
